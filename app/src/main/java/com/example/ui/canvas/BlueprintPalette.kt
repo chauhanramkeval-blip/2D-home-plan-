@@ -1,0 +1,131 @@
+package com.example.ui.canvas
+
+import android.graphics.Color
+import com.example.data.model.BlueprintTheme
+import com.example.data.model.RoomType
+
+data class BlueprintPalette(
+    val background: Int,
+    val sheetBorder: Int,
+    val gridMinor: Int,
+    val gridMajor: Int,
+    val setbackFill: Int,
+    val setbackBorder: Int,
+    val wallOuter: Int,
+    val wallInner: Int,
+    val doorLeaf: Int,
+    val doorArc: Int,
+    val windowGlass: Int,
+    val dimensionLine: Int,
+    val dimensionText: Int,
+    val roomTextPrimary: Int,
+    val roomTextSecondary: Int,
+    val furnitureStroke: Int,
+    val furnitureFill: Int,
+    val stairLine: Int,
+    val roadBg: Int,
+    val roadStripe: Int,
+    val roadText: Int,
+    val compassAccent: Int,
+    val compassRing: Int,
+    val vastuBadgeBg: Int,
+    val vastuBadgeText: Int,
+    val selectedOutline: Int,
+    val titleBlockBg: Int,
+    val titleBlockBorder: Int,
+    val roomFills: Map<RoomType, Int>
+) {
+    companion object {
+        fun forTheme(theme: BlueprintTheme): BlueprintPalette = when (theme) {
+            BlueprintTheme.WHITE -> BlueprintPalette(
+                background = Color.parseColor("#FFFFFF"),
+                sheetBorder = Color.parseColor("#CBD5E1"),
+                gridMinor = Color.parseColor("#EDF1F6"),
+                gridMajor = Color.parseColor("#DCE3EC"),
+                setbackFill = Color.parseColor("#F5F7FA"),
+                setbackBorder = Color.parseColor("#C25A2C"),
+                wallOuter = Color.parseColor("#18202B"),
+                wallInner = Color.parseColor("#2A3444"),
+                doorLeaf = Color.parseColor("#B45309"),
+                doorArc = Color.parseColor("#64748B"),
+                windowGlass = Color.parseColor("#0284C7"),
+                dimensionLine = Color.parseColor("#1D4ED8"),
+                dimensionText = Color.parseColor("#1E3A8A"),
+                roomTextPrimary = Color.parseColor("#0F172A"),
+                roomTextSecondary = Color.parseColor("#475569"),
+                furnitureStroke = Color.parseColor("#64748B"),
+                furnitureFill = Color.parseColor("#E9EEF5"),
+                stairLine = Color.parseColor("#334155"),
+                roadBg = Color.parseColor("#334155"),
+                roadStripe = Color.parseColor("#F8FAFC"),
+                roadText = Color.parseColor("#FFFFFF"),
+                compassAccent = Color.parseColor("#C25A2C"),
+                compassRing = Color.parseColor("#103D66"),
+                vastuBadgeBg = Color.parseColor("#FFF0E8"),
+                vastuBadgeText = Color.parseColor("#9A3412"),
+                selectedOutline = Color.parseColor("#C25A2C"),
+                titleBlockBg = Color.parseColor("#F8FAFC"),
+                titleBlockBorder = Color.parseColor("#103D66"),
+                roomFills = mapOf(
+                    RoomType.LIVING to Color.parseColor("#FDF8F1"),
+                    RoomType.DINING to Color.parseColor("#FBF5EB"),
+                    RoomType.MASTER_BEDROOM to Color.parseColor("#F3F6FB"),
+                    RoomType.BEDROOM to Color.parseColor("#F5F7FB"),
+                    RoomType.KITCHEN to Color.parseColor("#FFF3EB"),
+                    RoomType.BATHROOM to Color.parseColor("#ECF6FA"),
+                    RoomType.STAIRCASE to Color.parseColor("#F1F5F9"),
+                    RoomType.PARKING to Color.parseColor("#EEF2F6"),
+                    RoomType.POOJA to Color.parseColor("#FFF9E6"),
+                    RoomType.STORE to Color.parseColor("#F3F2EF"),
+                    RoomType.OTS to Color.parseColor("#EDF7F1"),
+                    RoomType.PASSAGE to Color.parseColor("#F8FAFC")
+                )
+            )
+
+            BlueprintTheme.CLASSIC_BLUE -> BlueprintPalette(
+                background = Color.parseColor("#0C355C"),
+                sheetBorder = Color.parseColor("#5DA3E3"),
+                gridMinor = Color.parseColor("#1E4E7A"),
+                gridMajor = Color.parseColor("#2A6294"),
+                setbackFill = Color.parseColor("#0A2D4F"),
+                setbackBorder = Color.parseColor("#F4D35E"),
+                wallOuter = Color.parseColor("#FFFFFF"),
+                wallInner = Color.parseColor("#DCEEFF"),
+                doorLeaf = Color.parseColor("#F4D35E"),
+                doorArc = Color.parseColor("#96C7F2"),
+                windowGlass = Color.parseColor("#7DD3FC"),
+                dimensionLine = Color.parseColor("#9CD2FF"),
+                dimensionText = Color.parseColor("#E6F4FF"),
+                roomTextPrimary = Color.parseColor("#FFFFFF"),
+                roomTextSecondary = Color.parseColor("#BFE0FF"),
+                furnitureStroke = Color.parseColor("#8CC3F2"),
+                furnitureFill = Color.parseColor("#164875"),
+                stairLine = Color.parseColor("#D6EBFF"),
+                roadBg = Color.parseColor("#07213B"),
+                roadStripe = Color.parseColor("#F4D35E"),
+                roadText = Color.parseColor("#E6F4FF"),
+                compassAccent = Color.parseColor("#F4D35E"),
+                compassRing = Color.parseColor("#FFFFFF"),
+                vastuBadgeBg = Color.parseColor("#234E73"),
+                vastuBadgeText = Color.parseColor("#F4D35E"),
+                selectedOutline = Color.parseColor("#F4D35E"),
+                titleBlockBg = Color.parseColor("#092A4A"),
+                titleBlockBorder = Color.parseColor("#8FC7F7"),
+                roomFills = mapOf(
+                    RoomType.LIVING to Color.parseColor("#11416D"),
+                    RoomType.DINING to Color.parseColor("#103E69"),
+                    RoomType.MASTER_BEDROOM to Color.parseColor("#134573"),
+                    RoomType.BEDROOM to Color.parseColor("#124370"),
+                    RoomType.KITCHEN to Color.parseColor("#174975"),
+                    RoomType.BATHROOM to Color.parseColor("#0F4A73"),
+                    RoomType.STAIRCASE to Color.parseColor("#0E3C66"),
+                    RoomType.PARKING to Color.parseColor("#0B3054"),
+                    RoomType.POOJA to Color.parseColor("#194D77"),
+                    RoomType.STORE to Color.parseColor("#0E3960"),
+                    RoomType.OTS to Color.parseColor("#0D4759"),
+                    RoomType.PASSAGE to Color.parseColor("#0E3B63")
+                )
+            )
+        }
+    }
+}

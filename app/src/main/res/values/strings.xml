@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Naksha 2D</string>
+    <string name="disclaimer_concept">Concept 2D layout for planning only. Consult a structural engineer before construction.</string>
+    <string name="cd_compass">Compass direction indicator</string>
+    <string name="cd_zoom_in">Zoom in floor plan</string>
+    <string name="cd_zoom_out">Zoom out floor plan</string>
+    <string name="cd_zoom_reset">Reset floor plan view</string>
+    <string name="cd_saved_plans">Open saved plans</string>
+    <string name="cd_blueprint_theme">Toggle blueprint color theme</string>
+    <string name="cd_configure_plan">Configure plot and rooms</string>
+    <string name="cd_export_share">Export and share floor plan</string>
+    <string name="cd_save_plan">Save current plan</string>
+    <string name="cd_toggle_summary">Expand or collapse area summary</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_delete_plan">Delete saved plan</string>
+    <string name="cd_rename_plan">Rename saved plan</string>
+</resources>

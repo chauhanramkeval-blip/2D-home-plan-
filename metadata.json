@@ -1,0 +1,6 @@
+{
+  "name": "Naksha 2D",
+  "description": "2D Indian house floor plan generator with Vastu placement, CAD blueprint canvas, area & cost estimator, and PDF/PNG export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
