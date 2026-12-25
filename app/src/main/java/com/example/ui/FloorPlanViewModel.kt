@@ -187,7 +187,7 @@ class FloorPlanViewModel(application: Application) : AndroidViewModel(applicatio
         updateConfig { it.copy(planTitle = clean) }
     }
 
-    // --- Room Tap-to-Edit ---
+    // --- Room Tap-to-Edit, Custom Rooms & Opening Sizes ---
     fun selectRoomForEdit(room: FloorRoom) {
         _uiState.update { it.copy(selectedRoom = room) }
     }
@@ -208,6 +208,153 @@ class FloorPlanViewModel(application: Application) : AndroidViewModel(applicatio
             current.copy(customRoomNames = updatedNames)
         }
         _uiState.update { it.copy(selectedRoom = null, snackbarMessage = "Room label updated") }
+    }
+
+    fun addCustomRoom(
+        name: String,
+        type: com.example.data.model.RoomType,
+        widthFt: Float,
+        lengthFt: Float,
+        anchor: com.example.data.model.RoomAnchor
+    ) {
+        val cleanName = name.trim().ifBlank { type.label }.take(26)
+        val spec = com.example.data.model.CustomRoomSpec(
+            id = "custom_${UUID.randomUUID().toString().take(8)}",
+            name = cleanName,
+            type = type,
+            widthFt = widthFt.coerceIn(2.5f, 40f),
+            lengthFt = lengthFt.coerceIn(2.5f, 40f),
+            anchor = anchor
+        )
+        updateConfig { current ->
+            current.copy(customRooms = current.customRooms + spec)
+        }
+        _uiState.update { it.copy(snackbarMessage = "Added \"$cleanName\" (${widthFt}′ × ${lengthFt}′)") }
+    }
+
+    fun updateRoomDetails(
+        roomId: String,
+        newName: String,
+        newWidthFt: Float,
+        newLengthFt: Float,
+        resetSize: Boolean = false
+    ) {
+        val cleanName = newName.trim().take(26)
+        val safeW = newWidthFt.coerceIn(2.5f, 50f)
+        val safeL = newLengthFt.coerceIn(2.5f, 50f)
+        updateConfig { current ->
+            val updatedNames = current.customRoomNames.toMutableMap()
+            if (cleanName.isBlank()) updatedNames.remove(roomId) else updatedNames[roomId] = cleanName
+
+            val isCustom = current.customRooms.any { it.id == roomId }
+            if (isCustom) {
+                val updatedCustom = current.customRooms.map {
+                    if (it.id == roomId) {
+                        it.copy(
+                            name = cleanName.ifBlank { it.name },
+                            widthFt = safeW,
+                            lengthFt = safeL
+                        )
+                    } else it
+                }
+                current.copy(customRoomNames = updatedNames, customRooms = updatedCustom)
+            } else {
+                val updatedSizes = current.roomSizeOverrides.toMutableMap()
+                if (resetSize) {
+                    updatedSizes.remove(roomId)
+                } else {
+                    updatedSizes[roomId] = com.example.data.model.RoomSizeOverride(safeW, safeL)
+                }
+                current.copy(customRoomNames = updatedNames, roomSizeOverrides = updatedSizes)
+            }
+        }
+        _uiState.update { it.copy(selectedRoom = null, snackbarMessage = "Room updated") }
+    }
+
+    fun deleteCustomRoom(roomId: String) {
+        updateConfig { current ->
+            val updatedOpenings = current.roomOpeningsOverrides.toMutableMap().apply { remove(roomId) }
+            val updatedNames = current.customRoomNames.toMutableMap().apply { remove(roomId) }
+            current.copy(
+                customRooms = current.customRooms.filterNot { it.id == roomId },
+                roomOpeningsOverrides = updatedOpenings,
+                customRoomNames = updatedNames
+            )
+        }
+        _uiState.update { state ->
+            state.copy(
+                selectedRoom = state.selectedRoom?.takeUnless { it.id == roomId },
+                snackbarMessage = "Custom room removed"
+            )
+        }
+    }
+
+    fun updateGlobalOpenings(
+        transform: (com.example.data.model.GlobalOpeningSizes) -> com.example.data.model.GlobalOpeningSizes
+    ) {
+        updateConfig { current ->
+            current.copy(globalOpenings = transform(current.globalOpenings))
+        }
+    }
+
+    fun addCustomOpeningPreset(
+        label: String,
+        kind: com.example.data.model.OpeningKind,
+        widthFt: Float,
+        heightFt: Float
+    ) {
+        val safeW = widthFt.coerceIn(1.0f, 12.0f)
+        val safeH = heightFt.coerceIn(1.0f, 10.0f)
+        val cleanLabel = label.trim().ifBlank { "${kind.label} ${safeW}'×${safeH}'" }.take(24)
+        val preset = com.example.data.model.OpeningPreset(
+            id = "op_${UUID.randomUUID().toString().take(8)}",
+            label = cleanLabel,
+            kind = kind,
+            widthFt = safeW,
+            heightFt = safeH
+        )
+        updateConfig { current ->
+            current.copy(customOpeningPresets = current.customOpeningPresets + preset)
+        }
+        _uiState.update { it.copy(snackbarMessage = "Added preset \"$cleanLabel\"") }
+    }
+
+    fun deleteCustomOpeningPreset(presetId: String) {
+        updateConfig { current ->
+            current.copy(customOpeningPresets = current.customOpeningPresets.filterNot { it.id == presetId })
+        }
+    }
+
+    fun addRoomOpening(
+        roomId: String,
+        opening: com.example.data.model.OpeningItem
+    ) {
+        updateConfig { current ->
+            val map = current.roomOpeningsOverrides.toMutableMap()
+            val list = (map[roomId] ?: emptyList()).filterNot {
+                it.kind == opening.kind && it.side == opening.side
+            } + opening
+            map[roomId] = list
+            current.copy(roomOpeningsOverrides = map)
+        }
+        // Keep open dialog synced with freshly generated room
+        _uiState.update { state ->
+            val refreshed = state.plan.rooms.firstOrNull { it.id == roomId }
+            state.copy(selectedRoom = refreshed ?: state.selectedRoom)
+        }
+    }
+
+    fun removeRoomOpening(roomId: String, openingId: String) {
+        updateConfig { current ->
+            val map = current.roomOpeningsOverrides.toMutableMap()
+            val updated = (map[roomId] ?: emptyList()).filterNot { it.id == openingId }
+            if (updated.isEmpty()) map.remove(roomId) else map[roomId] = updated
+            current.copy(roomOpeningsOverrides = map)
+        }
+        _uiState.update { state ->
+            val refreshed = state.plan.rooms.firstOrNull { it.id == roomId }
+            state.copy(selectedRoom = refreshed ?: state.selectedRoom)
+        }
     }
 
     // --- Zoom & Pan ---

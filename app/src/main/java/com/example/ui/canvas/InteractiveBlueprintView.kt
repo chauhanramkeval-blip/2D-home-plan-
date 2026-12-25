@@ -91,7 +91,8 @@ fun InteractiveBlueprintView(
                     plan = plan,
                     bounds = bounds,
                     selectedRoomId = selectedRoomId,
-                    showTitleBlock = false
+                    showTitleBlock = false,
+                    zoomScale = zoomScale
                 )
             }
         }

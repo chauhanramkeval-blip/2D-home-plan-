@@ -44,7 +44,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -59,10 +62,12 @@ import com.example.data.model.PlotPreset
 import com.example.ui.FloorPlanUiState
 import com.example.ui.FloorPlanViewModel
 import com.example.ui.canvas.InteractiveBlueprintView
+import com.example.ui.components.AddCustomRoomDialog
+import com.example.ui.components.AddOpeningPresetDialog
+import com.example.ui.components.AdvancedRoomEditDialog
 import com.example.ui.components.AreaSummaryCard
 import com.example.ui.components.ConfigBottomSheet
 import com.example.ui.components.ExportShareSheet
-import com.example.ui.components.RoomEditDialog
 import com.example.ui.components.SavePlanDialog
 import com.example.ui.components.SavedPlansSheet
 import com.example.ui.theme.JetBrainsMono
@@ -76,6 +81,8 @@ fun MainFloorPlanScreen(
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    var showAddCustomRoomDialog by remember { mutableStateOf(false) }
+    var showAddOpeningPresetDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState.snackbarMessage) {
         val msg = uiState.snackbarMessage
@@ -402,7 +409,34 @@ fun MainFloorPlanScreen(
             onIncludeOtsChanged = viewModel::setIncludeOts,
             onToggleFurniture = viewModel::toggleFurniture,
             onToggleGrid = viewModel::toggleGrid,
-            onBlueprintThemeChanged = viewModel::setBlueprintTheme
+            onBlueprintThemeChanged = viewModel::setBlueprintTheme,
+            activeRooms = uiState.plan.rooms,
+            onAddCustomRoomClick = { showAddCustomRoomDialog = true },
+            onEditRoomClick = { room -> viewModel.selectRoomForEdit(room) },
+            onDeleteCustomRoom = viewModel::deleteCustomRoom,
+            onGlobalOpeningsChanged = viewModel::updateGlobalOpenings,
+            onAddOpeningPresetClick = { showAddOpeningPresetDialog = true },
+            onDeleteOpeningPreset = viewModel::deleteCustomOpeningPreset
+        )
+    }
+
+    if (showAddCustomRoomDialog) {
+        AddCustomRoomDialog(
+            onDismiss = { showAddCustomRoomDialog = false },
+            onAddRoom = { name, type, w, l, anchor ->
+                viewModel.addCustomRoom(name, type, w, l, anchor)
+                showAddCustomRoomDialog = false
+            }
+        )
+    }
+
+    if (showAddOpeningPresetDialog) {
+        AddOpeningPresetDialog(
+            onDismiss = { showAddOpeningPresetDialog = false },
+            onAddPreset = { label, kind, w, h ->
+                viewModel.addCustomOpeningPreset(label, kind, w, h)
+                showAddOpeningPresetDialog = false
+            }
         )
     }
 
@@ -446,10 +480,19 @@ fun MainFloorPlanScreen(
     }
 
     uiState.selectedRoom?.let { room ->
-        RoomEditDialog(
+        AdvancedRoomEditDialog(
             room = room,
+            plotFacing = uiState.config.facing,
+            customPresets = uiState.config.customOpeningPresets,
+            existingRoomOpenings = uiState.config.roomOpeningsOverrides[room.id] ?: emptyList(),
+            hasSizeOverride = uiState.config.roomSizeOverrides.containsKey(room.id),
             onDismiss = viewModel::dismissRoomEdit,
-            onSaveName = { newName -> viewModel.renameRoom(room.id, newName) }
+            onSaveDetails = { name, w, l, resetSize ->
+                viewModel.updateRoomDetails(room.id, name, w, l, resetSize)
+            },
+            onDeleteCustomRoom = { viewModel.deleteCustomRoom(room.id) },
+            onAddOpening = { item -> viewModel.addRoomOpening(room.id, item) },
+            onRemoveOpening = { openingId -> viewModel.removeRoomOpening(room.id, openingId) }
         )
     }
 }

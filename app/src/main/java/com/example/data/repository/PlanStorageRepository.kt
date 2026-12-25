@@ -7,13 +7,22 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.BlueprintTheme
+import com.example.data.model.CustomRoomSpec
 import com.example.data.model.FacingDirection
 import com.example.data.model.FloorPlanConfig
+import com.example.data.model.GlobalOpeningSizes
 import com.example.data.model.KitchenType
 import com.example.data.model.LayoutPreset
+import com.example.data.model.OpeningItem
+import com.example.data.model.OpeningKind
+import com.example.data.model.OpeningPreset
+import com.example.data.model.RoomAnchor
+import com.example.data.model.RoomSizeOverride
+import com.example.data.model.RoomType
 import com.example.data.model.SavedPlanEntry
 import com.example.data.model.Setbacks
 import com.example.data.model.StaircasePlacement
+import com.example.data.model.WallSide
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
@@ -97,27 +106,183 @@ class PlanStorageRepository(private val context: Context) {
             put("customRoomNames", JSONObject().apply {
                 c.customRoomNames.forEach { (k, v) -> put(k, v) }
             })
+            put("roomSizeOverrides", JSONObject().apply {
+                c.roomSizeOverrides.forEach { (id, sz) ->
+                    put(id, JSONObject().apply {
+                        put("widthFt", sz.widthFt.toDouble())
+                        put("lengthFt", sz.lengthFt.toDouble())
+                    })
+                }
+            })
+            put("customRooms", JSONArray().apply {
+                c.customRooms.forEach { room ->
+                    put(JSONObject().apply {
+                        put("id", room.id)
+                        put("name", room.name)
+                        put("type", room.type.name)
+                        put("widthFt", room.widthFt.toDouble())
+                        put("lengthFt", room.lengthFt.toDouble())
+                        put("anchor", room.anchor.name)
+                    })
+                }
+            })
+            put("globalOpenings", JSONObject().apply {
+                val g = c.globalOpenings
+                put("mainDoorWidthFt", g.mainDoorWidthFt.toDouble())
+                put("mainDoorHeightFt", g.mainDoorHeightFt.toDouble())
+                put("roomDoorWidthFt", g.roomDoorWidthFt.toDouble())
+                put("roomDoorHeightFt", g.roomDoorHeightFt.toDouble())
+                put("bathDoorWidthFt", g.bathDoorWidthFt.toDouble())
+                put("bathDoorHeightFt", g.bathDoorHeightFt.toDouble())
+                put("standardWindowWidthFt", g.standardWindowWidthFt.toDouble())
+                put("standardWindowHeightFt", g.standardWindowHeightFt.toDouble())
+                put("kitchenWindowWidthFt", g.kitchenWindowWidthFt.toDouble())
+                put("kitchenWindowHeightFt", g.kitchenWindowHeightFt.toDouble())
+                put("ventilatorWidthFt", g.ventilatorWidthFt.toDouble())
+                put("ventilatorHeightFt", g.ventilatorHeightFt.toDouble())
+            })
+            put("customOpeningPresets", JSONArray().apply {
+                c.customOpeningPresets.forEach { p ->
+                    put(JSONObject().apply {
+                        put("id", p.id)
+                        put("label", p.label)
+                        put("kind", p.kind.name)
+                        put("widthFt", p.widthFt.toDouble())
+                        put("heightFt", p.heightFt.toDouble())
+                    })
+                }
+            })
+            put("roomOpeningsOverrides", JSONObject().apply {
+                c.roomOpeningsOverrides.forEach { (roomId, list) ->
+                    put(roomId, JSONArray().apply {
+                        list.forEach { o ->
+                            put(JSONObject().apply {
+                                put("id", o.id)
+                                put("kind", o.kind.name)
+                                put("side", o.side.name)
+                                put("widthFt", o.widthFt.toDouble())
+                                put("heightFt", o.heightFt.toDouble())
+                                put("offsetRatio", o.offsetRatio.toDouble())
+                                if (o.label != null) put("label", o.label)
+                            })
+                        }
+                    })
+                }
+            })
         }
 
         fun decodeConfigOrDefault(raw: String): FloorPlanConfig = try {
-            val o = JSONObject(raw)
-            decodeConfig(o)
+            decodeConfig(JSONObject(raw))
         } catch (_: Exception) {
             FloorPlanConfig()
         }
 
         private fun decodeConfig(o: JSONObject): FloorPlanConfig {
             val sb = o.optJSONObject("setbacks")
-            val customMap = mutableMapOf<String, String>()
-            val namesObj = o.optJSONObject("customRoomNames")
-            if (namesObj != null) {
+
+            val customNames = mutableMapOf<String, String>()
+            o.optJSONObject("customRoomNames")?.let { namesObj ->
                 val keys = namesObj.keys()
                 while (keys.hasNext()) {
                     val k = keys.next()
                     val v = namesObj.optString(k)
-                    if (v.isNotBlank()) customMap[k] = v
+                    if (v.isNotBlank()) customNames[k] = v
                 }
             }
+
+            val sizeOverrides = mutableMapOf<String, RoomSizeOverride>()
+            o.optJSONObject("roomSizeOverrides")?.let { szObj ->
+                val keys = szObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val entry = szObj.optJSONObject(k) ?: continue
+                    sizeOverrides[k] = RoomSizeOverride(
+                        widthFt = entry.optDouble("widthFt", 10.0).toFloat(),
+                        lengthFt = entry.optDouble("lengthFt", 10.0).toFloat()
+                    )
+                }
+            }
+
+            val customRooms = buildList {
+                val arr = o.optJSONArray("customRooms")
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val r = arr.optJSONObject(i) ?: continue
+                        add(
+                            CustomRoomSpec(
+                                id = r.optString("id"),
+                                name = r.optString("name", "Custom Room"),
+                                type = enumOrDefault(r.optString("type"), RoomType.OTHER),
+                                widthFt = r.optDouble("widthFt", 10.0).toFloat(),
+                                lengthFt = r.optDouble("lengthFt", 10.0).toFloat(),
+                                anchor = enumOrDefault(r.optString("anchor"), RoomAnchor.AUTO)
+                            )
+                        )
+                    }
+                }
+            }
+
+            val go = o.optJSONObject("globalOpenings")
+            val globalOpenings = if (go != null) {
+                GlobalOpeningSizes(
+                    mainDoorWidthFt = go.optDouble("mainDoorWidthFt", 3.5).toFloat(),
+                    mainDoorHeightFt = go.optDouble("mainDoorHeightFt", 7.0).toFloat(),
+                    roomDoorWidthFt = go.optDouble("roomDoorWidthFt", 3.0).toFloat(),
+                    roomDoorHeightFt = go.optDouble("roomDoorHeightFt", 7.0).toFloat(),
+                    bathDoorWidthFt = go.optDouble("bathDoorWidthFt", 2.5).toFloat(),
+                    bathDoorHeightFt = go.optDouble("bathDoorHeightFt", 7.0).toFloat(),
+                    standardWindowWidthFt = go.optDouble("standardWindowWidthFt", 4.0).toFloat(),
+                    standardWindowHeightFt = go.optDouble("standardWindowHeightFt", 4.0).toFloat(),
+                    kitchenWindowWidthFt = go.optDouble("kitchenWindowWidthFt", 3.0).toFloat(),
+                    kitchenWindowHeightFt = go.optDouble("kitchenWindowHeightFt", 3.0).toFloat(),
+                    ventilatorWidthFt = go.optDouble("ventilatorWidthFt", 2.0).toFloat(),
+                    ventilatorHeightFt = go.optDouble("ventilatorHeightFt", 1.5).toFloat()
+                )
+            } else GlobalOpeningSizes()
+
+            val presets = buildList {
+                val arr = o.optJSONArray("customOpeningPresets")
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val p = arr.optJSONObject(i) ?: continue
+                        add(
+                            OpeningPreset(
+                                id = p.optString("id"),
+                                label = p.optString("label", "Custom"),
+                                kind = enumOrDefault(p.optString("kind"), OpeningKind.WINDOW),
+                                widthFt = p.optDouble("widthFt", 4.0).toFloat(),
+                                heightFt = p.optDouble("heightFt", 4.0).toFloat()
+                            )
+                        )
+                    }
+                }
+            }
+
+            val openingOverrides = mutableMapOf<String, List<OpeningItem>>()
+            o.optJSONObject("roomOpeningsOverrides")?.let { mapObj ->
+                val keys = mapObj.keys()
+                while (keys.hasNext()) {
+                    val roomId = keys.next()
+                    val arr = mapObj.optJSONArray(roomId) ?: continue
+                    openingOverrides[roomId] = buildList {
+                        for (i in 0 until arr.length()) {
+                            val itObj = arr.optJSONObject(i) ?: continue
+                            add(
+                                OpeningItem(
+                                    id = itObj.optString("id"),
+                                    kind = enumOrDefault(itObj.optString("kind"), OpeningKind.WINDOW),
+                                    side = enumOrDefault(itObj.optString("side"), WallSide.BOTTOM),
+                                    widthFt = itObj.optDouble("widthFt", 3.0).toFloat(),
+                                    heightFt = itObj.optDouble("heightFt", 4.0).toFloat(),
+                                    offsetRatio = itObj.optDouble("offsetRatio", 0.5).toFloat(),
+                                    label = itObj.optString("label").takeIf { s -> s.isNotBlank() }
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
             return FloorPlanConfig(
                 planId = o.optString("planId", "default_20x60"),
                 planTitle = o.optString("planTitle", "20×60 Indian Family Home"),
@@ -146,7 +311,12 @@ class PlanStorageRepository(private val context: Context) {
                 showGrid = o.optBoolean("showGrid", true),
                 blueprintTheme = enumOrDefault(o.optString("blueprintTheme"), BlueprintTheme.WHITE),
                 costRatePerSqFt = o.optDouble("costRatePerSqFt", 1850.0).toFloat().coerceIn(1200f, 3500f),
-                customRoomNames = customMap
+                customRoomNames = customNames,
+                roomSizeOverrides = sizeOverrides,
+                customRooms = customRooms,
+                globalOpenings = globalOpenings,
+                customOpeningPresets = presets,
+                roomOpeningsOverrides = openingOverrides
             )
         }
 

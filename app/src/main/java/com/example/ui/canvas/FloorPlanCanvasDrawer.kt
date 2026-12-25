@@ -46,18 +46,27 @@ object FloorPlanCanvasDrawer {
         val availW = (bounds.width() - marginLeft - marginRight).coerceAtLeast(100f)
         val availH = (bounds.height() - marginTop - marginBottom).coerceAtLeast(100f)
 
-        val pxPerFt = min(availW / plan.plotWidthFt, availH / plan.plotLengthFt)
-        val drawnW = plan.plotWidthFt * pxPerFt
-        val drawnH = plan.plotLengthFt * pxPerFt
+        // Include custom or resized rooms so nothing ever clips outside the viewport
+        val minXFt = min(0f, plan.rooms.minOfOrNull { it.xFt } ?: 0f)
+        val maxXFt = max(plan.plotWidthFt, plan.rooms.maxOfOrNull { it.xFt + it.widthFt } ?: plan.plotWidthFt)
+        val minYFt = min(0f, plan.rooms.minOfOrNull { it.yFt } ?: 0f)
+        val maxYFt = max(plan.plotLengthFt, plan.rooms.maxOfOrNull { it.yFt + it.lengthFt } ?: plan.plotLengthFt)
 
-        val ox = bounds.left + marginLeft + (availW - drawnW) / 2f
-        val oy = bounds.top + marginTop + (availH - drawnH) / 2f
+        val totalSpanW = (maxXFt - minXFt).coerceAtLeast(plan.plotWidthFt)
+        val totalSpanH = (maxYFt - minYFt).coerceAtLeast(plan.plotLengthFt)
+
+        val pxPerFt = min(availW / totalSpanW, availH / totalSpanH)
+        val drawnSpanW = totalSpanW * pxPerFt
+        val drawnSpanH = totalSpanH * pxPerFt
+
+        val ox = bounds.left + marginLeft + (availW - drawnSpanW) / 2f - minXFt * pxPerFt
+        val oy = bounds.top + marginTop + (availH - drawnSpanH) / 2f - minYFt * pxPerFt
 
         return PlanViewport(
             originX = ox,
             originY = oy,
             pxPerFoot = pxPerFt,
-            plotRect = RectF(ox, oy, ox + drawnW, oy + drawnH)
+            plotRect = RectF(ox, oy, ox + plan.plotWidthFt * pxPerFt, oy + plan.plotLengthFt * pxPerFt)
         )
     }
 
@@ -78,7 +87,8 @@ object FloorPlanCanvasDrawer {
         plan: GeneratedFloorPlan,
         bounds: RectF,
         selectedRoomId: String? = null,
-        showTitleBlock: Boolean = false
+        showTitleBlock: Boolean = false,
+        zoomScale: Float = 1f
     ): PlanViewport {
         val palette = BlueprintPalette.forTheme(plan.config.blueprintTheme)
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.background }
@@ -222,6 +232,7 @@ object FloorPlanCanvasDrawer {
         canvas.drawRect(buildRect, outerWallPaint)
 
         // 7. Cutouts & Architectural Symbols for Doors and Windows
+        val showOpeningLabels = zoomScale >= 1.25f || showTitleBlock
         val wallClearColor = palette.background
         plan.rooms.forEach { room ->
             val rRect = RectF(
@@ -230,13 +241,22 @@ object FloorPlanCanvasDrawer {
                 ox + (room.xFt + room.widthFt) * s,
                 oy + (room.yFt + room.lengthFt) * s
             )
+            if (room.isCustom) {
+                val customBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = max(1.4f, s * 0.07f)
+                    color = palette.compassAccent
+                    pathEffect = DashPathEffect(floatArrayOf(s * 0.45f, s * 0.25f), 0f)
+                }
+                canvas.drawRect(rRect, customBorder)
+            }
             room.windows.forEach { w ->
-                drawWindow(canvas, rRect, w, s, outerStroke, palette, wallClearColor)
+                drawWindow(canvas, rRect, w, s, outerStroke, palette, wallClearColor, showOpeningLabels)
             }
             room.doors.forEach { d ->
                 val isOuter = isOuterEdge(plan, room, d.side)
                 val thick = if (isOuter) outerStroke else innerStroke
-                drawDoor(canvas, rRect, d, s, thick, palette, wallClearColor)
+                drawDoor(canvas, rRect, d, s, thick, palette, wallClearColor, showOpeningLabels)
             }
         }
 
@@ -365,7 +385,8 @@ object FloorPlanCanvasDrawer {
         s: Float,
         wallThickness: Float,
         palette: BlueprintPalette,
-        clearColor: Int
+        clearColor: Int,
+        showLabel: Boolean
     ) {
         val wPx = w.widthFt * s
         val clearPaint = Paint().apply {
@@ -376,6 +397,12 @@ object FloorPlanCanvasDrawer {
         val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = palette.windowGlass
             strokeWidth = max(1.2f, s * 0.06f)
+        }
+        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = palette.windowGlass
+            textAlign = Paint.Align.CENTER
+            textSize = max(7f, s * 0.56f)
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
         val sep = wallThickness * 0.26f
 
@@ -390,6 +417,10 @@ object FloorPlanCanvasDrawer {
                 canvas.drawLine(x1, y + sep, x2, y + sep, framePaint)
                 canvas.drawLine(x1, y - wallThickness * 0.45f, x1, y + wallThickness * 0.45f, framePaint)
                 canvas.drawLine(x2, y - wallThickness * 0.45f, x2, y + wallThickness * 0.45f, framePaint)
+                if (showLabel && !w.label.isNullOrBlank()) {
+                    val ly = if (w.side == WallSide.TOP) y + wallThickness + labelPaint.textSize else y - wallThickness * 0.7f
+                    canvas.drawText(w.label, cx, ly, labelPaint)
+                }
             }
             WallSide.LEFT, WallSide.RIGHT -> {
                 val x = if (w.side == WallSide.LEFT) r.left else r.right
@@ -401,6 +432,13 @@ object FloorPlanCanvasDrawer {
                 canvas.drawLine(x + sep, y1, x + sep, y2, framePaint)
                 canvas.drawLine(x - wallThickness * 0.45f, y1, x + wallThickness * 0.45f, y1, framePaint)
                 canvas.drawLine(x - wallThickness * 0.45f, y2, x + wallThickness * 0.45f, y2, framePaint)
+                if (showLabel && !w.label.isNullOrBlank()) {
+                    val lx = if (w.side == WallSide.LEFT) x + wallThickness + labelPaint.textSize * 0.9f else x - wallThickness - labelPaint.textSize * 0.9f
+                    canvas.save()
+                    canvas.rotate(-90f, lx, cy)
+                    canvas.drawText(w.label, lx, cy, labelPaint)
+                    canvas.restore()
+                }
             }
         }
     }
@@ -412,7 +450,8 @@ object FloorPlanCanvasDrawer {
         s: Float,
         wallThickness: Float,
         palette: BlueprintPalette,
-        clearColor: Int
+        clearColor: Int,
+        showLabel: Boolean
     ) {
         val dPx = d.widthFt * s
         val clearPaint = Paint().apply {
@@ -477,6 +516,15 @@ object FloorPlanCanvasDrawer {
                     else -> 180f
                 }
                 canvas.drawArc(oval, startAngle, 90f, false, arcPaint)
+                if (showLabel && !d.label.isNullOrBlank()) {
+                    val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = palette.doorLeaf
+                        textAlign = Paint.Align.CENTER
+                        textSize = max(7f, s * 0.56f)
+                        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                    }
+                    canvas.drawText(d.label, cx, y + dirY * (dPx * 0.55f), labelPaint)
+                }
             }
             WallSide.LEFT, WallSide.RIGHT -> {
                 val x = if (d.side == WallSide.LEFT) r.left else r.right
@@ -500,6 +548,15 @@ object FloorPlanCanvasDrawer {
                     else -> 180f
                 }
                 canvas.drawArc(oval, startAngle, 90f, false, arcPaint)
+                if (showLabel && !d.label.isNullOrBlank()) {
+                    val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = palette.doorLeaf
+                        textAlign = Paint.Align.CENTER
+                        textSize = max(7f, s * 0.56f)
+                        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                    }
+                    canvas.drawText(d.label, x + dirX * (dPx * 0.58f), cy, labelPaint)
+                }
             }
         }
     }

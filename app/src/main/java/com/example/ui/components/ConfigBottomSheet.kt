@@ -98,7 +98,14 @@ fun ConfigBottomSheet(
     onIncludeOtsChanged: (Boolean) -> Unit,
     onToggleFurniture: () -> Unit,
     onToggleGrid: () -> Unit,
-    onBlueprintThemeChanged: (BlueprintTheme) -> Unit
+    onBlueprintThemeChanged: (BlueprintTheme) -> Unit,
+    activeRooms: List<com.example.data.model.FloorRoom> = emptyList(),
+    onAddCustomRoomClick: () -> Unit = {},
+    onEditRoomClick: (com.example.data.model.FloorRoom) -> Unit = {},
+    onDeleteCustomRoom: (String) -> Unit = {},
+    onGlobalOpeningsChanged: ((com.example.data.model.GlobalOpeningSizes) -> com.example.data.model.GlobalOpeningSizes) -> Unit = {},
+    onAddOpeningPresetClick: () -> Unit = {},
+    onDeleteOpeningPreset: (String) -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -181,7 +188,14 @@ fun ConfigBottomSheet(
                         onIncludeOtsChanged = onIncludeOtsChanged,
                         onToggleFurniture = onToggleFurniture,
                         onToggleGrid = onToggleGrid,
-                        onBlueprintThemeChanged = onBlueprintThemeChanged
+                        onBlueprintThemeChanged = onBlueprintThemeChanged,
+                        activeRooms = activeRooms,
+                        onAddCustomRoomClick = onAddCustomRoomClick,
+                        onEditRoomClick = onEditRoomClick,
+                        onDeleteCustomRoom = onDeleteCustomRoom,
+                        onGlobalOpeningsChanged = onGlobalOpeningsChanged,
+                        onAddOpeningPresetClick = onAddOpeningPresetClick,
+                        onDeleteOpeningPreset = onDeleteOpeningPreset
                     )
                 }
                 Spacer(modifier = Modifier.height(12.dp))
@@ -397,7 +411,14 @@ private fun RoomsAndStyleTab(
     onIncludeOtsChanged: (Boolean) -> Unit,
     onToggleFurniture: () -> Unit,
     onToggleGrid: () -> Unit,
-    onBlueprintThemeChanged: (BlueprintTheme) -> Unit
+    onBlueprintThemeChanged: (BlueprintTheme) -> Unit,
+    activeRooms: List<com.example.data.model.FloorRoom>,
+    onAddCustomRoomClick: () -> Unit,
+    onEditRoomClick: (com.example.data.model.FloorRoom) -> Unit,
+    onDeleteCustomRoom: (String) -> Unit,
+    onGlobalOpeningsChanged: ((com.example.data.model.GlobalOpeningSizes) -> com.example.data.model.GlobalOpeningSizes) -> Unit,
+    onAddOpeningPresetClick: () -> Unit,
+    onDeleteOpeningPreset: (String) -> Unit
 ) {
     SectionHeader("Layout Preset")
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -475,6 +496,18 @@ private fun RoomsAndStyleTab(
     ToggleRow("Pooja Room", "Compact prayer room aligned toward Ishanya", Icons.Rounded.AutoAwesome, config.includePooja, onIncludePoojaChanged)
     ToggleRow("Store Room", "Utility / pantry storage space", Icons.Rounded.CheckCircle, config.includeStore, onIncludeStoreChanged)
     ToggleRow("OTS Ventilation Duct", "Open-to-sky shaft for light & air in narrow plots", Icons.Rounded.WbSunny, config.includeOts, onIncludeOtsChanged)
+
+    CustomRoomsAndOpeningsSection(
+        activeRooms = activeRooms,
+        globalOpenings = config.globalOpenings,
+        customPresets = config.customOpeningPresets,
+        onAddCustomRoomClick = onAddCustomRoomClick,
+        onEditRoomClick = onEditRoomClick,
+        onDeleteCustomRoom = onDeleteCustomRoom,
+        onGlobalOpeningsChanged = onGlobalOpeningsChanged,
+        onAddOpeningPresetClick = onAddOpeningPresetClick,
+        onDeleteOpeningPreset = onDeleteOpeningPreset
+    )
 
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
